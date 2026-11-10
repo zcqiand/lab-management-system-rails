@@ -1,6 +1,6 @@
-# 实验室管理系统 Rails 后端
+# 建筑工程实验室管理系统 Rails 后端
 
-实验室管理系统 Rails 后端（`lab-management-system-rails`）——一句话系统定位（待补）。
+建筑工程实验室管理系统 Rails 后端（`lab-management-system-rails`）——一句话系统定位（待补）。
 
 本仓为《（书稿信息待补）》案例（待补）的可运行配套工程，是书稿代码块的 **source of truth**。
 
@@ -40,7 +40,7 @@ bundle exec rails server             # 本地起服务（.env SERVER_PORT=5206�
 
 | 章 | 章题 | 对应源文件 |
 | :--- | :--- | :--- |
-| 21 | 项目一启动：实验室管理系统导览与 Rails 入门坡道 | `app/controllers/catalog_controller.rb` |
+| 21 | 项目一启动：建筑工程实验室管理系统导览与 Rails 入门坡道 | `app/controllers/catalog_controller.rb` |
 | 22 | 第一个 CRUD：资源路由与型号字典 | `app/controllers/catalog_controller.rb` |
 | 23 | 模型校验与统一错误响应：规格字典 | `app/controllers/catalog_controller.rb` |
 | 24 | 关联设计与 link/unlink 模式：专项、项目与标准 | `app/controllers/inspection_dictionary_controller.rb` + `app/services/inspection_dictionary/inspection_junction_service.rb` |
