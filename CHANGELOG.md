@@ -17,4 +17,13 @@
 
 ## [Unreleased]
 
+- fix(tech-req): tech_req PK 扩维收链（账 11，V020 shared 0010_red_surge 镜像）——四处镜像：
+  ① model primary_key 3→8 列（+brand/model/spec/grade/sieve，变体列 NOT NULL DEFAULT '',
+  '' 哨兵=不限维度；四字典 FK 撤除随 V020 DB 面已成立）；② create merge 键随 body 变体归一
+  ''（同 3 键不同 brand=不同行，fastapi session.get 8 元组同裁定；写 NULL 即 23502 → 500）；
+  ③ found! 三键 API=精确命中变体族 '' 行（spring IdClass 同裁定）；④ list order 追加变体族
+  稳定序 + apply_update 五变体出列（PK 列不可经 update 改，django UPDATE_FIELDS 同裁定）。
+  **验证推迟**：tech_req 测试被预存漂移族阻断（`inspection_specialty_code`
+  UnknownAttributeError——DB 已撤该列，seed_dictionary! 500 在上游），本批前后失败集逐行
+  全等 87 errors（stash 对照证零新增红）；写面行为验证随漂移族修复批收口（挂账）。
 - chore(rename): 系统显示名统一（suite 全家族批）——「实验室管理系统」→「建筑工程实验室管理系统」；「身份平台」名称位（标题/品牌/包描述/UI 标签）→「SaaS 多租户多应用身份平台」，行文短称保留。同批兄弟仓同节奏提交。
