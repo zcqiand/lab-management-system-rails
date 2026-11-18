@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
 # M06.F06 技术要求 controller（lab-springboot TechnicalRequirementController 镜像）。
-# 5 端点；tenant 从 JWT claim 取（JwtGuard#current_tenant_id）；list 返回裸数组。
+# 5 端点；认证走 JwtGuard before_action（tech_req 平台级编目无租户列——2026-11-09
+# 人裁归全局共享，认证但不过滤，nextjs R6-3 同语义）；list 返回裸数组。
 class TechnicalRequirementsController < ApplicationController
   include JwtGuard
 
   def list_technical_requirements
     render_camel(
       service.list(
-        current_tenant_id,
         params[:inspectionObjectCode],
         params[:inspectionParameterCode],
         params[:judgmentStandardCode],
@@ -18,19 +18,19 @@ class TechnicalRequirementsController < ApplicationController
   end
 
   def get_technical_requirement
-    render_camel(service.get(tenant, object_code, parameter_code, standard_code))
+    render_camel(service.get(object_code, parameter_code, standard_code))
   end
 
   def create_technical_requirement
-    render_camel(service.create(request.request_parameters, current_tenant_id))
+    render_camel(service.create(request.request_parameters))
   end
 
   def update_technical_requirement
-    render_camel(service.update(tenant, object_code, parameter_code, standard_code, body))
+    render_camel(service.update(object_code, parameter_code, standard_code, body))
   end
 
   def delete_technical_requirement
-    service.delete(tenant, object_code, parameter_code, standard_code)
+    service.delete(object_code, parameter_code, standard_code)
     head :no_content
   end
 
@@ -38,10 +38,6 @@ class TechnicalRequirementsController < ApplicationController
 
   def service
     @service ||= TechnicalRequirement::TechnicalRequirementService.new
-  end
-
-  def tenant
-    current_tenant_id
   end
 
   def object_code

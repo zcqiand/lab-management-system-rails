@@ -23,9 +23,8 @@ module TechnicalRequirement
 
     private
 
-    def create_attrs(body, tenant_id, now)
-      attrs = { tenant_id: tenant_id,
-                inspection_object_code: body['inspectionObjectCode'],
+    def create_attrs(body, now)
+      attrs = { inspection_object_code: body['inspectionObjectCode'],
                 inspection_parameter_code: body['inspectionParameterCode'],
                 judgment_standard_code: body['judgmentStandardCode'] }
       attrs.update(enum_attrs(body))
@@ -44,8 +43,7 @@ module TechnicalRequirement
     end
 
     def dto_identity(e)
-      { tenant_id: e.tenant_id,
-        inspection_object_code: e.inspection_object_code,
+      { inspection_object_code: e.inspection_object_code,
         inspection_parameter_code: e.inspection_parameter_code,
         judgment_standard_code: e.judgment_standard_code,
         conditions: e.conditions,

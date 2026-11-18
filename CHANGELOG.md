@@ -17,6 +17,13 @@
 
 ## [Unreleased]
 
+- fix(tech-req): tech_req 摘除租户面——平台级编目无租户列（账 11 追补，2026-11-18 CT live
+  实锤驱动：go POST 500 SQLSTATE 42703 `column tenant_id does not exist`）——2026-11-09
+  人裁 tech_req 归全局共享（shared schema.ts:44 R6-3），DB 无 tenant_id 列。本仓镜像：
+  controller 摘 tenant 实参（JwtGuard before_action 保认证）；service list/get/create/
+  update/delete/found! 全链摘 tenant_id；fields create_attrs/dto_identity 摘 tenant_id。
+  失败集对照：before 87 errors → after 86 errors（摘租户解锁一条 tech_req 面错误，
+  零新增红）。
 - fix(tech-req): tech_req PK 扩维收链（账 11，V020 shared 0010_red_surge 镜像）——四处镜像：
   ① model primary_key 3→8 列（+brand/model/spec/grade/sieve，变体列 NOT NULL DEFAULT '',
   '' 哨兵=不限维度；四字典 FK 撤除随 V020 DB 面已成立）；② create merge 键随 body 变体归一
