@@ -77,7 +77,7 @@ if [ ! -f "$BASE/rails.env" ]; then
     printf 'LAB_SAAS_SERVICE_USER=%s\n' "$LAB_SAAS_SERVICE_USER"
     printf 'LAB_SAAS_SERVICE_PASSWORD=%s\n' "$LAB_SAAS_SERVICE_PASSWORD"
     printf 'LAB_SAAS_SERVICE_CLIENT_ID=lab-management\n'
-    printf 'LAB_CORS_ALLOWED_ORIGINS=https://lab-rails.xiangru.uk,https://lab-react.xiangru.uk,https://lab-vue.xiangru.uk,https://lab-nextjs.xiangru.uk,https://lab-flutter.xiangru.uk\n'
+    printf 'LAB_CORS_ALLOWED_ORIGINS=https://lab-rails.xiangru.uk,https://lab-react.xiangru.uk,https://lab-vue.xiangru.uk,https://lab-nextjs.xiangru.uk,https://lab-angular.xiangru.uk,https://lab-flutter.xiangru.uk\n'
     printf 'SECRET_KEY_BASE=%s\n' "$(head -c 48 /dev/urandom | base64 | tr -d '\n')"
     # —— 兼容键（L0.5 键集相等；rails 运行时不读） ——
     printf 'DATABASE_URL=postgresql://%s:%s@%s:5432/lab_prod\n' "${PG_USER:-postgres}" "$PG_PASSWORD" "${PG_HOST:-100.79.128.25}"
@@ -209,6 +209,7 @@ if [ -f "$BASE/rails.env" ]; then
                      "https://lab-react.xiangru.uk" \
                      "https://lab-vue.xiangru.uk" \
                      "https://saas-react.xiangru.uk" \
+                     "https://lab-angular.xiangru.uk" \
                      "https://lab-flutter.xiangru.uk"; do
     if grep -q '^LAB_CORS_ALLOWED_ORIGINS=' "$BASE/rails.env" && ! grep '^LAB_CORS_ALLOWED_ORIGINS=' "$BASE/rails.env" | grep -qF "$cors_origin"; then
       sed -i "s#^\(LAB_CORS_ALLOWED_ORIGINS=.*\)#\1,${cors_origin}#" "$BASE/rails.env"
