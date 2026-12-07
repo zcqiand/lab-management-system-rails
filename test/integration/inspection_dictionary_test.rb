@@ -63,13 +63,20 @@ class InspectionDictionaryTest < ActionDispatch::IntegrationTest
          headers: auth_header, as: :json
     assert_response :success
     body = json(response)
-    assert_equal seed[:specialty].code, body['inspectionSpecialtyCode']
+    # 对象表无专项列——create 只校验必填、落对象行；specialty 走
+    # inspection_specialty_objects 链（镜像 springboot fromCreateObject/specialtyOf）
+    assert_nil body['inspectionSpecialtyCode']
     assert_equal false, body['isOptionalForQualification'], '缺省 false'
+
+    post '/api/inspection/links/specialty-object',
+         params: { inspectionSpecialtyCode: seed[:specialty].code, inspectionObjectCode: code },
+         headers: auth_header, as: :json
+    assert_response :success
 
     get '/api/inspection/objects',
         params: { inspectionSpecialtyCode: seed[:specialty].code }, headers: auth_header
     assert_response :success
-    # seed_dictionary! 已建 1 个同 specialty 的 object，加上本次新建共 2
+    # seed_dictionary! 已建 1 个同 specialty 的 object（链表已挂），加上本次共 2
     assert_equal 2, json(response)['total']
 
     delete "/api/inspection/objects/#{code}", headers: auth_header
@@ -89,7 +96,7 @@ class InspectionDictionaryTest < ActionDispatch::IntegrationTest
 
   # === parameters ===
 
-  test 'M06.F03 parameter create 缺省 rawName/canonicalName=name，aliases=[]，sourceType=official' do
+  test 'M06.F03 parameter create -> 200（rawName/canonicalName/aliases 已随 0013 摘除，sourceType 缺省 official）' do
     code = uniq_code('ct-prm')
 
     post '/api/inspection/parameters',
@@ -97,15 +104,11 @@ class InspectionDictionaryTest < ActionDispatch::IntegrationTest
          headers: auth_header, as: :json
     assert_response :success
     body = json(response)
-    assert_equal "prm #{code}", body['rawName']
-    assert_equal "prm #{code}", body['canonicalName']
-    assert_equal [], body['aliases']
+    # 0013 摘列后 DTO 不携带三键（rawName/canonicalName/aliases）
+    assert body.key?('rawName') == false
+    assert body.key?('canonicalName') == false
+    assert body.key?('aliases') == false
     assert_equal 'official', body['sourceType']
-
-    put "/api/inspection/parameters/#{code}",
-        params: { aliases: %w[pH 酸碱度] }, headers: auth_header, as: :json
-    assert_response :success
-    assert_equal %w[pH 酸碱度], json(response)['aliases']
 
     delete "/api/inspection/parameters/#{code}", headers: auth_header
     assert_response :no_content
@@ -152,7 +155,10 @@ class InspectionDictionaryTest < ActionDispatch::IntegrationTest
     assert(items.any? { |i| i['code'] == seed[:standard].code })
 
     get '/api/inspection/standards', params: { status: 'superseded' }, headers: auth_header
-    assert_equal 0, json(response)['total']
+    # lab_test 共库有真实 superseded 种子行——只断言过滤正确性，不钉 total==0
+    superseded = json(response)['items']
+    assert(superseded.all? { |i| i['status'] == 'superseded' })
+    assert(superseded.none? { |i| i['code'] == seed[:standard].code })
   end
 
   # === 4 类 junction ===

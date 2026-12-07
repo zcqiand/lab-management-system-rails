@@ -34,26 +34,44 @@ module LabSupport
   # FK 锚点四件套：specialty/object/parameter/standard 各一行（互链满足全部 FK）
   def seed_dictionary!(prefix = 'tst')
     now = ApplicationRecord.now_iso
-    specialty = InspectionSpecialty.create!(
-      code: uniq_code("#{prefix}-sp"), official_no: "ON-#{prefix}", name: "专项#{prefix}",
-      sort_order: 0, created_at: now, updated_at: now
-    )
-    object = InspectionObject.create!(
-      code: uniq_code("#{prefix}-obj"), inspection_specialty_code: specialty.code,
-      source_project_no: "P-#{prefix}", source_project_name: "项目#{prefix}", name: "对象#{prefix}",
-      # sort_order 压尾：事务回滚在进程被杀时不生效，残留行 sort_order=0 会抢占
-      # lab-react CategoryDictList 默认选中位（首对象）令 /models-list 空——
-      # aspnetcore EfStorePgTest 5.74 同款事故同款修法（OBJ-PG-T sort_order 9999）。
-      sort_order: 9_999, created_at: now, updated_at: now
-    )
+    specialty = seed_specialty!(prefix, now)
+    object = seed_object!(prefix, now)
+    link_specialty_object!(specialty.code, object.code, now)
+    # raw_name/canonical_name/aliases 已随 shared migration 0013 摘除（列已删）
     parameter = InspectionParameter.create!(
-      code: uniq_code("#{prefix}-ip"), name: "参数#{prefix}", raw_name: "raw-#{prefix}",
-      canonical_name: "can-#{prefix}", aliases: [], sort_order: 0, created_at: now, updated_at: now
+      code: uniq_code("#{prefix}-ip"), name: "参数#{prefix}",
+      sort_order: 0, created_at: now, updated_at: now
     )
     standard = InspectionStandard.create!(
       code: uniq_code("#{prefix}-std"), name: "标准#{prefix}", status: 'active',
       sort_order: 0, created_at: now, updated_at: now
     )
     { specialty: specialty, object: object, parameter: parameter, standard: standard }
+  end
+
+  def seed_specialty!(prefix, now)
+    InspectionSpecialty.create!(
+      code: uniq_code("#{prefix}-sp"), official_no: "ON-#{prefix}", name: "专项#{prefix}",
+      sort_order: 0, created_at: now, updated_at: now
+    )
+  end
+
+  def seed_object!(prefix, now)
+    InspectionObject.create!(
+      code: uniq_code("#{prefix}-obj"),
+      source_project_no: "P-#{prefix}", source_project_name: "项目#{prefix}", name: "对象#{prefix}",
+      # sort_order 压尾：事务回滚在进程被杀时不生效，残留行 sort_order=0 会抢占
+      # lab-react CategoryDictList 默认选中位（首对象）令 /models-list 空——
+      # aspnetcore EfStorePgTest 5.74 同款事故同款修法（OBJ-PG-T sort_order 9999）。
+      sort_order: 9_999, created_at: now, updated_at: now
+    )
+  end
+
+  # 对象↔专项走 inspection_specialty_objects 链表（对象表无专项列——链表即契约形状）
+  def link_specialty_object!(specialty_code, object_code, now)
+    InspectionSpecialtyObject.create!(
+      inspection_specialty_code: specialty_code, inspection_object_code: object_code,
+      created_at: now, updated_at: now
+    )
   end
 end

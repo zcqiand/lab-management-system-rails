@@ -5,8 +5,10 @@ module TestRecords
   # tenant-scoped；create 四必填（IAE→400）；sample/parameter FK 走 DB 约束（→400）；
   # 排序 updatedAt DESC, id。
   class TestRecordService
+    # requirementCode 已随 shared migration 0002 退役（requirement 收纯文本）；
+    # ext 缺省 {}（nextjs ADR-0056 同裁定：契约响应必带 ext，create 未传落 {}）
     UPDATE_FIELDS = %w[
-      parameterCode standardCode requirementCode requirement result verdict
+      parameterCode standardCode requirement result verdict ext
     ].freeze
     CREATE_FIELDS = %w[sampleId] + UPDATE_FIELDS
 
@@ -31,6 +33,7 @@ module TestRecords
       now = now_iso
       record = TestRecord.create!(field_attrs(req, CREATE_FIELDS).merge(
                                     id: new_id, tenant_id: @tenant_id,
+                                    ext: req['ext'] || {},
                                     created_at: now, updated_at: now
                                   ))
       dto(record)
@@ -80,9 +83,9 @@ module TestRecords
       {
         id: e.id, tenant_id: e.tenant_id, sample_id: e.sample_id,
         parameter_code: e.parameter_code, standard_code: e.standard_code,
-        requirement_code: e.requirement_code, requirement: e.requirement,
-        result: e.result, verdict: e.verdict, created_at: e.created_at,
-        updated_at: e.updated_at
+        requirement: e.requirement,
+        result: e.result, verdict: e.verdict, ext: e.ext || {},
+        created_at: e.created_at, updated_at: e.updated_at
       }
     end
   end

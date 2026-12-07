@@ -83,8 +83,9 @@ module BusinessApiTest
   def create_parameter
     now = ApplicationRecord.now_iso
     InspectionParameter.create!(
+      # raw_name/canonical_name 已随 shared migration 0013 摘除
       code: "IP-T-#{SecureRandom.hex(4)}", name: "参数-#{SecureRandom.hex(3)}",
-      raw_name: 'raw', canonical_name: 'canonical', created_at: now, updated_at: now
+      created_at: now, updated_at: now
     )
   end
 

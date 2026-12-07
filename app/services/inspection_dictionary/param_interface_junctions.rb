@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 module InspectionDictionary
-  # M10 parameter ↔ param-interface junction（config jsonb）——
-  # 自 InspectionJunctionService 拆出。
+  # M10 parameter ↔ param-interface junction —— 自 InspectionJunctionService 拆出。
+  # 契约 ParamInterfaceLink = 4 键（parameter/paramInterface 必填 + reportName/
+  # inspectionStandard 可空）；config 已随 0007 域重组出 link 契约（库列本就无）。
   module ParamInterfaceJunctions
     # @impl M06.F08.I06 (book anchor xr-know-012)
     def link_param_interface(body)
@@ -10,7 +11,8 @@ module InspectionDictionary
       upsert!(InspectionParamInterfaceLink,
               { inspection_parameter_code: body['inspectionParameterCode'],
                 param_interface_code: body['paramInterfaceCode'] },
-              { report_name_code: body['reportNameCode'], config: body['config'] })
+              { report_name_code: body['reportNameCode'],
+                inspection_standard_code: body['inspectionStandardCode'] })
     end
 
     def unlink_param_interface(parameter_code, interface_code)
@@ -25,7 +27,7 @@ module InspectionDictionary
       scope.map do |e|
         { inspection_parameter_code: e.inspection_parameter_code,
           param_interface_code: e.param_interface_code, report_name_code: e.report_name_code,
-          config: e.config }
+          inspection_standard_code: e.inspection_standard_code }
       end
     end
   end

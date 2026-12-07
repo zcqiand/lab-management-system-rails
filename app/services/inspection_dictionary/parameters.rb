@@ -1,18 +1,15 @@
 # frozen_string_literal: true
 
 module InspectionDictionary
-  # M06.F03 检测参数 —— InspectionParameter。rawName/canonicalName 缺省=name；
-  # aliases jsonb 缺省 []；sourceType 缺省 official。
+  # M06.F03 检测参数 —— InspectionParameter。raw_name/canonical_name/
+  # method_text/aliases 已随 shared migration 0013 摘列（DTO 不携带）；
+  # sourceType 缺省 official。
   class Parameters
     include Common
     include UpdateFields
 
     UPDATE_FIELDS = {
       'name' => %i[name truthy],
-      'rawName' => %i[raw_name truthy],
-      'canonicalName' => %i[canonical_name truthy],
-      'methodText' => %i[method_text key],
-      'aliases' => %i[aliases key],
       'unit' => %i[unit key],
       'sourceType' => %i[source_type truthy],
       'sortOrder' => %i[sort_order strict]
@@ -53,17 +50,12 @@ module InspectionDictionary
 
     def attrs(body)
       { code: body['code'], name: body['name'],
-        raw_name: body['rawName'] || body['name'],
-        canonical_name: body['canonicalName'] || body['name'],
-        method_text: body['methodText'], aliases: body['aliases'] || [],
         unit: body['unit'], source_type: body['sourceType'] || 'official',
         sort_order: body['sortOrder'] || 0 }
     end
 
-    # 镜像 deserialize：aliases null/blank -> []（响应恒数组）
     def dto(e)
-      { code: e.code, name: e.name, raw_name: e.raw_name, canonical_name: e.canonical_name,
-        method_text: e.method_text, aliases: e.aliases.is_a?(Array) ? e.aliases : [],
+      { code: e.code, name: e.name,
         unit: e.unit, source_type: e.source_type, sort_order: e.sort_order,
         created_at: e.created_at, updated_at: e.updated_at }
     end

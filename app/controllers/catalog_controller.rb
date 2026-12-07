@@ -92,24 +92,24 @@ class CatalogController < ApplicationController
 
   # 全量 items + 信封（page/pageSize 只回显不切页，镜像 springboot effectivePage/effectivePageSize）
   def render_dict_list(kind)
-    items = service.list(kind, current_tenant_id, params[:inspectionObjectCode], params[:keyword])
+    items = service.list(kind, params[:inspectionObjectCode], params[:keyword])
     page = params.fetch(:page, 1).to_i
     page_size = params.key?(:pageSize) ? params[:pageSize].to_i : items.size
     render_camel({ items: items, page: page, page_size: page_size, total: items.size })
   end
 
   def render_create(kind)
-    render_camel(service.create(kind, current_tenant_id, request.request_parameters))
+    render_camel(service.create(kind, request.request_parameters))
   end
 
   def render_update(kind)
     render_camel(
-      service.update(kind, current_tenant_id, params[:code], request.request_parameters)
+      service.update(kind, params[:code], request.request_parameters)
     )
   end
 
   def render_delete(kind)
-    service.delete(kind, current_tenant_id, params[:code])
+    service.delete(kind, params[:code])
     head :no_content
   end
 end

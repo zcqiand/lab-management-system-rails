@@ -27,25 +27,26 @@ class ParamInterfacesTest < ActionDispatch::IntegrationTest
     assert_equal 'NOT_FOUND', json(response)['code']
   end
 
-  test 'M10 create -> 200（config 缺省 {}，componentPath 必填）' do
+  test 'M10 create -> 200（config 缺省 {}，version 缺省 1；componentPath 已随 0002 摘除）' do
     code = uniq_code('ct-pi')
 
     post '/api/param-interfaces',
-         params: { code: code, name: "pi #{code}", componentPath: 'cards/default',
-                   config: { layout: 'grid' } },
+         params: { code: code, name: "pi #{code}", config: { layout: 'grid' } },
          headers: auth_header, as: :json
 
     assert_response :success
     body = json(response)
     assert_equal code, body['code']
-    assert_equal 'cards/default', body['componentPath']
+    # 0002 摘列后 DTO 不携带 componentPath/sortOrder；version 服务端管理字段缺省 1
+    assert body.key?('componentPath') == false
+    assert body.key?('sortOrder') == false
+    assert_equal 1, body['version']
     assert_equal({ 'layout' => 'grid' }, body['config'])
-    assert_equal 0, body['sortOrder']
   end
 
-  test 'M10 create 缺 componentPath -> 400（ct 实证：宽松 mock 曾掩盖）' do
+  test 'M10 create 缺 code -> 400（ct 实证：宽松 mock 曾掩盖）' do
     post '/api/param-interfaces',
-         params: { code: uniq_code('ct-pi'), name: 'no path' },
+         params: { name: 'no code' },
          headers: auth_header, as: :json
 
     assert_response :bad_request
@@ -78,8 +79,7 @@ class ParamInterfacesTest < ActionDispatch::IntegrationTest
   test 'M10 link -> 204，unlink 幂等 204，links list 信封回显' do
     seed = seed_dictionary!
     body = { inspectionParameterCode: seed[:parameter].code,
-             paramInterfaceCode: create_pi(uniq_code('ct-pi')),
-             config: { mode: 'input' } }
+             paramInterfaceCode: create_pi(uniq_code('ct-pi')) }
 
     post '/api/param-interfaces/links', params: body, headers: auth_header, as: :json
     assert_response :no_content
@@ -91,7 +91,10 @@ class ParamInterfacesTest < ActionDispatch::IntegrationTest
     links = json(response)
     assert_equal 1, links['total']
     assert_equal 1, links['page']
-    assert_equal({ 'mode' => 'input' }, links['items'].first['config'])
+    item = links['items'].first
+    assert_equal body[:inspectionParameterCode], item['inspectionParameterCode']
+    # 契约 ParamInterfaceLink 无 config 键（config 随 0007 域重组出 link 契约）
+    assert item.key?('config') == false
 
     delete '/api/param-interfaces/links', params: body, headers: auth_header, as: :json
     assert_response :no_content
@@ -120,7 +123,7 @@ class ParamInterfacesTest < ActionDispatch::IntegrationTest
 
   def create_pi(code)
     ParamInterface::ParamInterfaceService.new.create(
-      'code' => code, 'name' => "pi #{code}", 'componentPath' => 'cards/default'
+      'code' => code, 'name' => "pi #{code}"
     )
     code
   end

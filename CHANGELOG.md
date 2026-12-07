@@ -17,6 +17,33 @@
 
 ## [Unreleased]
 
+- fix(shared-drift): **共享契约漂移追补批——本仓补齐 shared migrations 0002/0004/0006/
+  0007/0008/0013/0016 + V018 三键 + 2026-11-09 六裁定的六域镜像（2026-12-07，
+  gate L0-L5 全绿 exit 0；修复 c7bb72e 落红在册的 L4 真欠账）**。五域六面：
+  ① 码表四实体摘租户（六裁定：brands/grades/models/specs 全局共享无 tenant_id 列，
+  CatalogService list/find!/entry_attrs 摘 tenant，DTO tenantId 恒 null——springboot
+  InspectionCatalogMapper.toDto 同形状「字段在、不赋值」；catalog_test
+  assert_tenant_isolation → assert_global_sharing 异租户可见可改）；
+  ② 样本摘 curingCondition/age（0008 退役列，UPDATE_FIELDS+dto 摘除）；
+  ③ 报告名称摘 extFields（0007 域重组：接口面走 report-name-interfaces 链，传入不落
+  不回显）；④ 技术要求 conditions 升 PK 第 4 键（0016：VARIANTS 六变体、NULLABLE 出列，
+  apply_update 摘 conditions——PK 列不可经 update 改）；
+  ⑤ 计算方法 V018 三键重构（model primary_key 2→3 列；create 必填 testingStandardCode
+  R6-2 禁兜底 + 撞三键 400 禁 merge；get/update 契约 2 段路径=族内 testing_standard ASC
+  首行（nextjs 形状真源）；delete 删整族族空才 404；reportNameCode/specimenCount 摘除；
+  update 面摘 testingStandardCode PK 列）；
+  ⑥ 检测字典+参数接口+检测记录（objects 对象表无专项列——create 只校验必填，specialty
+  走 inspection_specialty_objects 链 list 过滤链表 pluck、DTO specialtyOf 链首行镜像
+  springboot；parameters 摘 raw_name/canonical_name/method_text/aliases（0013）；
+  param_interfaces create 必填仅 code、摘 componentPath/sortOrder/isOfficial
+  （0002/0004），version 服务端管理常量 1，list order :code；link 契约摘 config
+  （ParamInterfaceLink 4 键 + inspectionStandardCode）；test_records 摘 requirementCode
+  （0002），ext 缺省 {}（ADR-0056 nextjs 同裁定）。测试面同批镜像 7 文件
+  （lab_support seed 链表挂专项 + 链接测试摘 config）。失败集对照：45 errors + 1 failure
+  （含陈旧实现 UnknownAttributeError 族）→ 0，全绿。
+  兄弟仓同步清单：无（本仓单边欠账追补；**发现 springboot TechnicalRequirementKey
+  仍 8 列未含 conditions、rules 「tr 8 键」同批前快照——0016 追补挂账待另批**）。
+
 - chore(cors): **.env.production LAB_CORS_ALLOWED_ORIGINS 补 lab-angular prod origin
   （2026-12-07，angular X15 槽位进 deploy 链前置件收尾，nextjs 30cdb3d 同款）**——
   家族 L0.5 synced key 值漂移收口：nextjs .env.production 已带

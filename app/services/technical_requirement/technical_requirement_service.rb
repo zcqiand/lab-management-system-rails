@@ -2,10 +2,10 @@
 
 module TechnicalRequirement
   # M06.F06 技术要求 —— lab-springboot TechnicalRequirementService +
-  # TechnicalRequirementMapper 1:1 镜像。V020 8 列复合 PK（三键 × 五变体，
-  # 变体列 NOT NULL DEFAULT ''，'' 哨兵=不限维度）；三键 API=精确命中变体族
-  # '' 行（spring IdClass 同裁定）；平台级编目无租户列（2026-11-09 人裁归全局
-  # 共享，认证但不过滤，nextjs R6-3 同语义）。list 4 过滤
+  # TechnicalRequirementMapper 1:1 镜像。V020 8 列 + 0016 conditions 第 4 键
+  # = 9 列复合 PK（三键 × 六变体，变体列 NOT NULL DEFAULT ''，'' 哨兵=不限维度）；
+  # 三键 API=精确命中变体族 '' 行（spring IdClass 同裁定）；平台级编目无租户列
+  # （2026-11-09 人裁归全局共享，认证但不过滤，nextjs R6-3 同语义）。list 4 过滤
   # （object/parameter/standard/status），排序 sort_order, 三键,
   # 变体族。字段装配见 TechnicalRequirementFields。
   class TechnicalRequirementService
@@ -83,9 +83,9 @@ module TechnicalRequirement
     end
 
     # 镜像 TechnicalRequirementMapper.applyUpdate：nil 字段跳过，updated_at 恒刷新
-    # （V020：五变体出列——PK 列不可经 update 改，django UPDATE_FIELDS 同裁定）
+    # （V020：五变体 + 0016 conditions 出列——PK 列不可经 update 改，django UPDATE_FIELDS 同裁定）
     def apply_update(entity, body)
-      %w[conditions valueType minValue maxValue targetValue expression unit comparison
+      %w[valueType minValue maxValue targetValue expression unit comparison
          judgmentMode verificationStatus clause sourcePage sourceHash remark
          sortOrder].each do |json_key|
         entity.public_send("#{json_key.underscore}=", body[json_key]) unless body[json_key].nil?

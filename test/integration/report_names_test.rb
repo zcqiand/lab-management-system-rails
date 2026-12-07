@@ -30,7 +30,8 @@ class ReportNamesTest < ActionDispatch::IntegrationTest
     body = json(response)
     assert_equal 1, body['total']
     assert_equal code, body['items'].first['code']
-    assert_equal [], body['items'].first['extFields'] # extFields 缺省 []
+    # extFields 已随 shared migration 0007 摘除（DTO 不携带该键）
+    assert body['items'].first.key?('extFields') == false
   end
 
   test 'M06.F07 get 查无 -> 404' do
@@ -40,7 +41,7 @@ class ReportNamesTest < ActionDispatch::IntegrationTest
     assert_equal 'NOT_FOUND', json(response)['code']
   end
 
-  test 'M06.F07 create -> 200（extFields 回显数组，缺省 []）' do
+  test 'M06.F07 create -> 200（extFields 已摘除，传入不落不回显）' do
     code = uniq_code('ct-rn')
 
     post '/api/report-names',
@@ -51,7 +52,7 @@ class ReportNamesTest < ActionDispatch::IntegrationTest
     assert_response :success
     body = json(response)
     assert_equal code, body['code']
-    assert_equal [{ 'key' => 'pH', 'label' => 'pH 值' }], body['extFields']
+    assert body.key?('extFields') == false
     assert_equal 0, body['sortOrder']
   end
 

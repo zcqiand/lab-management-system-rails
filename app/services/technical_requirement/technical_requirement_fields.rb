@@ -13,13 +13,14 @@ module TechnicalRequirement
       'verificationStatus' => [:verification_status, 'draft']
     }.freeze
 
-    # 无缺省、直透 body 的可空列（V020 后五变体已出列：brand/model/spec/grade/
-    # sieve 是 NOT NULL DEFAULT '' 的 PK 列，进 VARIANTS）
-    NULLABLE = %w[conditions minValue maxValue targetValue expression unit clause
+    # 无缺省、直透 body 的可空列（V020 五变体 + 0016 conditions 六列均已出列：
+    # 是 NOT NULL DEFAULT '' 的 PK 列，进 VARIANTS）
+    NULLABLE = %w[minValue maxValue targetValue expression unit clause
                   sourcePage sourceHash remark].freeze
 
-    # V020 变体列（JSON 键=列名）：NOT NULL DEFAULT ''，'' 哨兵=不限维度
-    VARIANTS = %w[brand model spec grade sieve].freeze
+    # V020 变体列（JSON 键=列名）：NOT NULL DEFAULT ''，'' 哨兵=不限维度；
+    # 0016 起 conditions 升为 PK 第 4 键并入本族（migration 自带回填 NULL→''）
+    VARIANTS = %w[brand model spec grade sieve conditions].freeze
 
     private
 

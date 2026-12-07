@@ -8,7 +8,7 @@ module Samples
     UPDATE_FIELDS = %w[
       sampleName model specification grade brand manufacturer structuralPart
       representQuantity sampleQuantity batchNumber supplyUnit arrivalDate samplingDate
-      curingCondition age ext remark
+      ext remark
     ].freeze
     CREATE_FIELDS = %w[receiptId sampleCode] + UPDATE_FIELDS
 
@@ -100,7 +100,8 @@ module Samples
         structural_part: e.structural_part, represent_quantity: e.represent_quantity,
         sample_quantity: e.sample_quantity, batch_number: e.batch_number,
         supply_unit: e.supply_unit, arrival_date: e.arrival_date,
-        sampling_date: e.sampling_date, curing_condition: e.curing_condition, age: e.age,
+        sampling_date: e.sampling_date,
+        # curing_condition/age 已随 shared migration 0008 退役（列已删，DTO 不再携带）
         ext: e.ext || {}, remark: e.remark, tenant_id: e.tenant_id,
         created_at: e.created_at, updated_at: e.updated_at
       }

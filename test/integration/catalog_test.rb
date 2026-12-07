@@ -72,8 +72,8 @@ class CatalogTest < ActionDispatch::IntegrationTest
       assert_delete_then_repeat_not_found(kind)
     end
 
-    test "M04 #{kind} tenant 隔离：TENANT_B 看不到 TENANT_A 的行（update 404）" do
-      assert_tenant_isolation(kind)
+    test "M04 #{kind} 全局共享：异租户 token 可见同码表行（六裁定摘 tenant）" do
+      assert_global_sharing(kind)
     end
   end
 
@@ -81,7 +81,7 @@ class CatalogTest < ActionDispatch::IntegrationTest
 
   def create_entry(kind, code, name, object_code = nil)
     Catalog::CatalogService.new.create(
-      kind.to_s.singularize.to_sym, LabSupport::TENANT_A,
+      kind.to_s.singularize.to_sym,
       { 'code' => code, 'name' => name, 'inspectionObjectCode' => object_code }
     )
   end
@@ -125,7 +125,8 @@ class CatalogTest < ActionDispatch::IntegrationTest
     assert_equal "entry #{code}", body['name']
     assert_equal object_code, body['inspectionObjectCode']
     assert_equal 0, body['sortOrder']
-    assert_equal LabSupport::TENANT_A, body['tenantId']
+    # 六裁定摘列后 DTO tenantId 恒 null（契约 required 但 springboot 镜像同形状）
+    assert_nil body['tenantId']
     assert body['createdAt'].present?
   end
 
@@ -150,17 +151,19 @@ class CatalogTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  def assert_tenant_isolation(kind)
+  # 2026-11-09 shared 六裁定：码表全局共享、无 tenant_id 列——异租户 token 同样可见可改
+  def assert_global_sharing(kind)
     code = uniq_code("ct-#{kind[0]}")
     create_entry(kind, code, 'mine')
 
     get "/api/catalog/#{kind}", params: { keyword: code },
                                 headers: auth_header(LabSupport::TENANT_B)
     assert_response :success
-    assert_equal 0, json(response)['total']
+    assert_equal 1, json(response)['total']
 
-    put "/api/catalog/#{kind}/#{code}", params: { name: 'steal' },
+    put "/api/catalog/#{kind}/#{code}", params: { name: 'seen-cross-tenant' },
                                         headers: auth_header(LabSupport::TENANT_B), as: :json
-    assert_response :not_found
+    assert_response :success
+    assert_equal 'seen-cross-tenant', json(response)['name']
   end
 end

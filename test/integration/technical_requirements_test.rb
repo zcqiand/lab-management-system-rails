@@ -33,7 +33,8 @@ class TechnicalRequirementsTest < ActionDispatch::IntegrationTest
     assert_equal 'manual', body['judgmentMode']
     assert_equal 'draft', body['verificationStatus']
     assert_equal 0, body['sortOrder']
-    assert_equal LabSupport::TENANT_A, body['tenantId']
+    # 技术要求平台级编目无租户列（2e01a53 同裁定），DTO 不携带 tenantId
+    assert_nil body['tenantId']
   end
 
   test 'M06.F06 create 缺 judgmentStandardCode -> 400' do
@@ -48,7 +49,7 @@ class TechnicalRequirementsTest < ActionDispatch::IntegrationTest
     assert_equal 'BAD_REQUEST', json(response)['code']
   end
 
-  test 'M06.F06 list 按 object/parameter/standard/status 过滤 + tenant 收口' do
+  test 'M06.F06 list 按 object/parameter/standard/status 过滤 + 全局共享' do
     seed = seed_dictionary!
     create_tr(seed)
 
@@ -63,11 +64,11 @@ class TechnicalRequirementsTest < ActionDispatch::IntegrationTest
         headers: auth_header
     assert_equal 0, json(response).length
 
-    # tenant 隔离：TENANT_B 查不到
+    # 全局共享：TENANT_B 同样可见（2026-11-09 六裁定，技术要求无租户列）
     get '/api/technical-requirements',
         params: { inspectionObjectCode: seed[:object].code },
         headers: auth_header(LabSupport::TENANT_B)
-    assert_equal 0, json(response).length
+    assert_equal 1, json(response).length
   end
 
   test 'M06.F06 get 三键寻址 -> 200；查无 -> 404' do
@@ -153,7 +154,7 @@ class TechnicalRequirementsTest < ActionDispatch::IntegrationTest
 
   def create_tr(seed)
     TechnicalRequirement::TechnicalRequirementService.new.create(
-      tr_body(seed).transform_keys(&:to_s), LabSupport::TENANT_A
+      tr_body(seed).transform_keys(&:to_s)
     )
   end
 end

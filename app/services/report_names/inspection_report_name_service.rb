@@ -3,7 +3,8 @@
 module ReportNames
   # M06.F07 报告名称 —— lab-springboot InspectionReportNameService +
   # InspectionReportNameMapper 1:1 镜像。平台级字典（无 tenant_id）。
-  # ext_fields 是 List<ExtFieldDef> 走 jsonb；DTO 端 null/blank 回退 []。
+  # ext_fields 已随 shared migration 0007 摘除（DTO 不再携带，列不再写入——
+  # 接口面走 report-name-interfaces 链）。
   class InspectionReportNameService
     include UpdateFields
 
@@ -13,7 +14,6 @@ module ReportNames
       'fullName' => %i[full_name truthy],
       'templatePath' => %i[template_path truthy],
       'summaryName' => %i[summary_name truthy],
-      'extFields' => %i[ext_fields truthy],
       'description' => %i[description truthy],
       'sortOrder' => %i[sort_order strict]
     }.freeze
@@ -42,7 +42,6 @@ module ReportNames
         full_name: body['fullName'],
         template_path: body['templatePath'],
         summary_name: body['summaryName'],
-        ext_fields: body['extFields'],
         description: body['description'],
         sort_order: body['sortOrder'] || 0,
         created_at: now,
@@ -82,7 +81,7 @@ module ReportNames
       'LOWER(code) LIKE :kw OR LOWER(name) LIKE :kw'
     end
 
-    # 镜像 deserialize：null/blank -> []（响应恒数组）
+    # 镜像 InspectionReportNameMapper.toDto（extFields 已摘除，DTO 不携带）
     def dto(e)
       {
         code: e.code,
@@ -90,7 +89,6 @@ module ReportNames
         full_name: e.full_name,
         template_path: e.template_path,
         summary_name: e.summary_name,
-        ext_fields: e.ext_fields.is_a?(Array) ? e.ext_fields : [],
         description: e.description,
         sort_order: e.sort_order,
         created_at: e.created_at,
