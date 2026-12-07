@@ -17,6 +17,15 @@
 
 ## [Unreleased]
 
+- chore(cors): **.env.production LAB_CORS_ALLOWED_ORIGINS 补 lab-angular prod origin
+  （2026-12-07，angular X15 槽位进 deploy 链前置件收尾，nextjs 30cdb3d 同款）**——
+  家族 L0.5 synced key 值漂移收口：nextjs .env.production 已带
+  `https://lab-angular.xiangru.uk`，本仓跟进同值；deploy 脚本 bootstrap printf
+  初值/append_if_missing 缺省值已含本域，origin 级 reconcile 随下次本仓 tag
+  deploy 对存量 env-file 生效。兄弟仓同步清单：lab-aspnetcore / lab-kotlin /
+  lab-springboot 同批同值（本条），lab-nextjs 30cdb3d 在册。
+
+
 - fix(tech-req): tech_req 摘除租户面——平台级编目无租户列（账 11 追补，2026-11-18 CT live
   实锤驱动：go POST 500 SQLSTATE 42703 `column tenant_id does not exist`）——2026-11-09
   人裁 tech_req 归全局共享（shared schema.ts:44 R6-3），DB 无 tenant_id 列。本仓镜像：
