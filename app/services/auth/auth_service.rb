@@ -84,7 +84,7 @@ module Auth
 
     # === 刷新 token（M01.F05.I04） ===
 
-    def refresh(body)
+    def refresh(body, authz_header = nil)
       token = body[:refreshToken].to_s
       raise ApplicationController::InvalidCredentials, 'missing refresh_token' if token.empty?
 
@@ -95,12 +95,33 @@ module Auth
               'invalid refresh_token: missing saas_refresh_token claim'
       end
 
+      # 1.B⑯ 三缺陷批②租户保留链（nextjs 6517279 镜像）：头链 → RT claim → 快照兜底
       t = @saas_auth.token('refresh_token', refresh_token: saas_refresh)
-      hydrate_and_session(claims['tenant_id'], t)
+      hydrate_and_session(retained_tenant(authz_header, claims), t)
     rescue JWT::DecodeError => e # 基类含 ExpiredSignature 与 typ 校验错
       raise ApplicationController::InvalidCredentials, "invalid refresh_token: #{e.message}"
     rescue SaasAuthClient::InvalidGrant, SaasAuthClient::UnauthorizedClient => e
       raise ApplicationController::InvalidCredentials, "saas refresh failed: #{e.message}"
+    end
+
+    # 保留链链 1+2（AbcSize 拆分）：
+    #   1. Authorization 头 access token 的 tenant_id claim（ignoreExpiration
+    #      验签——401 触发的刷新时 access 通常已过期；陈旧/异签/伪造静默跳过）
+    #   2. RT 的 tenant_id claim（login/callback/上次 refresh 发 RT 即嵌）
+    # （链 3 快照首租户兜底在 hydrate_and_session，claim ∉ membership 弃用）
+    def retained_tenant(authz_header, rt_claims)
+      if authz_header.to_s.start_with?('Bearer ')
+        begin
+          c = @token_service.verify!(
+            authz_header[('Bearer '.length)..], typ: LabAuth::TokenService::TYP_ACCESS,
+                                                ignore_expiration: true
+          )
+          return c['tenant_id'] if c['tenant_id'].present?
+        rescue JWT::DecodeError
+          nil # 陈旧/异签/伪造：落 RT claim / 快照兜底
+        end
+      end
+      rt_claims['tenant_id'].presence
     end
 
     # === 登出（无状态 JWT，服务端无 session store） ===
@@ -252,8 +273,12 @@ module Auth
       name_by_id = fetch_tenant_names(lab_user.id, t.access_token)
       tenants = snapshot_memberships(lab_user.id, t.access_token, name_by_id)
       # callback（SSO）路径 current 租户经 tenant_key 解析（2026-10-20 人裁）；
-      # refresh 路径 claim 原样透传（claim 已是签发时点的 key）
-      current = callback ? resolve_tenant_key(saas_user['currentTenantId'], name_by_id) : tenant_id
+      # refresh 路径走保留链租户收敛（AbcSize 拆分）
+      current = if callback
+                  resolve_tenant_key(saas_user['currentTenantId'], name_by_id)
+                else
+                  refresh_current(tenant_id, tenants)
+                end
       session(lab_user, current, tenants, t.refresh_token)
     rescue SaasMeClient::UpstreamUnavailable => e
       raise SaasAuthClient::UpstreamUnavailable, e.message
@@ -274,6 +299,15 @@ module Auth
       tenants
     end
 
+    # 保留链链 3 + membership 校验（1.B⑯ 三缺陷批②，nextjs 6517279 镜像）：
+    # 保留租户 ∈ 快照 membership 才生效；claim ∉ membership 弃用落快照首租户；
+    # 快照空数组时 claim 仍生效——空数组不再静默丢租户。
+    def refresh_current(tenant_id, tenants)
+      tid = tenant_id.presence
+      tid = nil if tenants.any? && tenants.none? { |t| t[:tenant_id] == tid }
+      tid || tenants.dig(0, :tenant_id)
+    end
+
     def resolve_user(claims)
       sub = claims && claims['sub'].to_s
       raise ApplicationController::InvalidCredentials, 'missing sub claim' if sub.empty?
@@ -285,7 +319,10 @@ module Auth
 
     def session(user, tenant_id, tenants, saas_refresh_token = nil)
       access_token = @token_service.issue_access(user.id, tenant_id)
-      refresh_token = @token_service.issue_refresh(user.id, saas_refresh_token || 'dev-placeholder')
+      # RT 嵌已选租户（1.B⑯ 三缺陷批②）：refresh 保留链链 2 的 claim 来源
+      refresh_token = @token_service.issue_refresh(
+        user.id, saas_refresh_token || 'dev-placeholder', tenant_id
+      )
       use_tenants = tenants || directory_tenants(user)
       { token: access_token, refreshToken: refresh_token, user: user_struct(user),
         tenants: use_tenants }

@@ -34,22 +34,25 @@ module LabAuth
       JWT.encode(claims, @signing_key, 'HS256')
     end
 
-    def issue_refresh(user_id, saas_refresh_token)
+    # tenant_id 可选嵌 RT claim（1.B⑯ 三缺陷批②，nextjs 6517279 镜像）：
+    # login/callback/refresh 发 RT 即嵌已选租户，refresh 保留链靠它。
+    def issue_refresh(user_id, saas_refresh_token, tenant_id = nil)
       now = Time.now.to_i
-      JWT.encode(
-        { sub: user_id, saas_refresh_token: saas_refresh_token, iat: now,
-          exp: now + @refresh_ttl, typ: TYP_REFRESH, iss: @issuer },
-        @signing_key, 'HS256'
-      )
+      claims = { sub: user_id, saas_refresh_token: saas_refresh_token, iat: now,
+                 exp: now + @refresh_ttl, typ: TYP_REFRESH, iss: @issuer }
+      claims[:tenant_id] = tenant_id if tenant_id.present?
+      JWT.encode(claims, @signing_key, 'HS256')
     end
 
     # 验签 + exp/iss/typ 校验。无效抛 JWT::* —— 调用方（JwtGuard）统一转 401。
     # 返回 payload（sub / tenant_id / typ / ...）。
-    def verify!(token, typ: TYP_ACCESS)
+    # ignore_expiration：refresh 保留链头链用——401 触发的刷新通常发生在 access
+    # 已过期之后，只信签名不信时效（nextjs verify opts.ignoreExpiration 同款）。
+    def verify!(token, typ: TYP_ACCESS, ignore_expiration: false)
       decoded, = JWT.decode(
         token, @signing_key, true,
         algorithm: 'HS256', iss: @issuer,
-        verify_expiration: true, verify_iss: true
+        verify_expiration: !ignore_expiration, verify_iss: true
       )
       raise JWT::DecodeError, "unexpected typ: #{decoded['typ']}" unless decoded['typ'] == typ
 

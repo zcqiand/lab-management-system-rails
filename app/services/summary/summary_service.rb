@@ -78,11 +78,12 @@ module Summary
     end
 
     # 今日试验：created_at 或 test_start_date 以今天开头（字符串前缀，镜像 Java startsWith）。
-    # 「今天」必须与 created_at 戳同钟取 UTC（2026-10-21 SummaryApiTest 实证红）：戳是
-    # now_iso=Time.now.utc（镜像 springboot OffsetDateTime.now(UTC)），比较基准取本地
-    # Date.today 会在 UTC+8 00:00-08:00 把新单判成非当日。
+    # 「今天」必须与 r.created_at.to_s 渲染同钟——config.time_zone=Beijing（5.113 人裁）
+    # 下 AR 读出经 Time.zone 渲染 +0800，比较基准取 Time.zone.today（Beijing）。
+    # 2026-10-21 旧修「取 UTC」在 time_zone=Beijing 现配置下反成 00:00-08:00 窗两钟
+    # 错位少计（2026-12-10 SummaryApiTest 窗内 2F 实锤翻案）。
     def today_test_count(receipts)
-      today = Time.now.utc.strftime('%Y-%m-%d')
+      today = Time.zone.today.strftime('%Y-%m-%d')
       receipts.count do |r|
         r.created_at.to_s.start_with?(today) || r.test_start_date.to_s.start_with?(today)
       end

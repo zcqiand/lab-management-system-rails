@@ -17,6 +17,10 @@
 
 ## [Unreleased]
 
+- fix(auth): **1.B⑯ 三缺陷批② refresh 租户保留链（2026-12-10，六仓回放首仓，nextjs 6517279 镜像）**——修前 RT 不嵌 tenant_id（`issue_refresh` 两参，claim 恒空）+ refresh 只读 RT claim：每次刷新静默重置回快照首租户（switch-tenant 已选租户被冲掉）。修复四面：①`lib/lab_auth/token_service.rb` `issue_refresh` 第三可选参 tenant_id（嵌 RT claim）+ `verify!` 加 `ignore_expiration` 开关；②`app/services/auth/auth_service.rb` `session()` 发 RT 即嵌已选租户（login/callback/switch/refresh 全路径）+ `retained_tenant`（链 1 Authorization 头 access claim ignoreExpiration 验签，陈旧/异签/伪造静默跳过 → 链 2 RT claim）+ `refresh_current`（链 3 保留租户 ∈ 快照 membership 才生效，∉ 弃用落快照首租户；空数组 claim 仍生效）；③controller 透传 Authorization 头。TDD：auth_flow_test 四新例红目击（3F+3E ArgumentError，gate --only L4 取证 phase lock 正门出红）→ 全绿 192/192 → 门 L0-L5 exit 0。**兄弟仓同步清单**：springboot/aspnetcore/fastapi/laravel/go 五仓同缺陷回放（本批后续）；prod tag 部署随批尾。
+
+- fix(summary): **todayTestCount 时区窗翻案——「今天」改 Time.zone.today（2026-12-10 实锤）**：`summary_service.today_test_count` 取 UTC 日（2026-10-21 旧修）而 `r.created_at.to_s` 经 `config.time_zone='Beijing'`（5.113 人裁）渲染 +0800——00:00-08:00 窗内两钟错位，新单恒判非当日（SummaryApiTest 窗内 2F 实锤，白天跑门恒绿掩盖）。比较基准改 `Time.zone.today` 与渲染同钟（Beijing 语义=用户面「今日」裁定一致）。**同面跨栈核查挂账**：springboot/aspnetcore/fastapi/laravel/go/nextjs 的 summary「今日」判定是否同病（窗内复跑才显形），随各仓本批回放顺带核查。
+
 - fix(deploy): **CORS 收尾批勘误——deploy 脚本两处实改 lab-angular origin（2026-12-07 追加）**
   ——前条 chore(cors)「deploy 脚本 bootstrap printf 初值/append_if_missing 缺省值已含本域」
   与实况不符：实查 master 脚本，bootstrap printf 初值与 origin 级 reconcile loop 清单均无

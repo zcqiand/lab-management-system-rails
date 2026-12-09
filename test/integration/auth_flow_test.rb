@@ -215,6 +215,47 @@ class AuthFlowTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
+  # === 2026-12-10 1.B⑯ 三缺陷批② refresh 租户保留链（nextjs 6517279 镜像） ===
+  # 修前：RT 不嵌 tenant_id（issue_refresh 两参）+ refresh 只读恒空的 RT claim
+  # → 每次刷新静默重置回快照首租户（switch-tenant 已选租户被冲掉）。
+
+  test 'refresh keeps tenant via RT claim: token carries claim tenant when member' do
+    ts = LabAuth::TokenService.new
+    stub = ts.issue_refresh('saas-u1', 'old-saas-rt', 'district')
+    post '/api/auth/refresh', params: { refreshToken: stub }, as: :json
+    assert_response :success
+    claims = ts.verify!(JSON.parse(response.body)['token'])
+    assert_equal 'district', claims['tenant_id']
+  end
+
+  test 'refresh keeps tenant via Authorization header claim (ignoreExpiration) over RT claim' do
+    ts = LabAuth::TokenService.new
+    stub = ts.issue_refresh('saas-u1', 'old-saas-rt', 'city')
+    # 401 触发的刷新通常发生在 access 已过期之后——头链 ignoreExpiration 验签
+    post '/api/auth/refresh', params: { refreshToken: stub },
+                              headers: auth_header(expired_access_token('saas-u1', 'district')), as: :json
+    assert_response :success
+    claims = ts.verify!(JSON.parse(response.body)['token'])
+    assert_equal 'district', claims['tenant_id']
+  end
+
+  test 'refresh claim tenant outside membership falls back to snapshot first tenant' do
+    ts = LabAuth::TokenService.new
+    stub = ts.issue_refresh('saas-u1', 'old-saas-rt', 'ghost-tenant')
+    post '/api/auth/refresh', params: { refreshToken: stub }, as: :json
+    assert_response :success
+    claims = ts.verify!(JSON.parse(response.body)['token'])
+    assert_equal 'city', claims['tenant_id']
+  end
+
+  test 'login RT embeds current tenant claim' do
+    body = login_alice
+    claims = LabAuth::TokenService.new.verify!(
+      body['refreshToken'], typ: LabAuth::TokenService::TYP_REFRESH
+    )
+    assert_equal 'TENANT-001', claims['tenant_id']
+  end
+
   test 'sso authorize echoes caller redirect_uri and state (ADR-0019 no fallback)' do
     # query 参数名是 snake_case redirect_uri（OAuth RFC 6749 §4.1.1 惯例，
     # springboot AuthApi @RequestParam("redirect_uri") + contract-test 同款）。
@@ -409,6 +450,16 @@ class AuthFlowTest < ActionDispatch::IntegrationTest
 
   def access_token(sub, tenant_id = nil)
     LabAuth::TokenService.new.issue_access(sub, tenant_id)
+  end
+
+  # 已过期的 access token（保留链头链 ignoreExpiration 验签用）
+  def expired_access_token(sub, tenant_id)
+    now = Time.now.to_i - 7200
+    JWT.encode(
+      { sub: sub, tenant_id: tenant_id, iat: now, exp: now + 3600,
+        typ: 'access', iss: ENV.fetch('JWT_ISSUER') },
+      ENV.fetch('JWT_SIGNING_KEY'), 'HS256'
+    )
   end
 
   def auth_header(token)

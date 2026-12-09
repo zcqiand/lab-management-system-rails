@@ -38,7 +38,9 @@ class AuthController < ApplicationController
   end
 
   def refresh
-    render_camel(service.refresh(body))
+    # 保留链头链：Authorization 头 access claim（ignoreExpiration）——axios
+    # 拦截器对 refresh 请求也注入当前 Bearer（1.B⑯ 三缺陷批②）
+    render_camel(service.refresh(body, request.headers['Authorization']))
   end
 
   # M01.F05.I02 — 返回 {authorizeUrl, state} 跳板（2026-08-29 收敛，服务端不预拿 code）。
