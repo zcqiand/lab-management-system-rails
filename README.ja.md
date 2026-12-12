@@ -1,6 +1,6 @@
 # 建設エンジニアリング実験室管理システム Rails バックエンド
 
-[简体中文](README.md) | [繁體中文](README.zh-TW.md) | [English](README.en.md) | 日本語
+[English](README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | 日本語
 
 建設エンジニアリング実験室管理システム Rails バックエンド（`lab-management-system-rails`）——システムの位置づけを一言で（未定）。
 
