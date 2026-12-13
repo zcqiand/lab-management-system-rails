@@ -29,6 +29,10 @@ Rails.application.routes.draw do
     post '/auth/sso/callback',  to: 'auth#sso_callback'
     post '/auth/switch-tenant', to: 'auth#switch_tenant'
 
+    # tag: calc 计算求值（占位壳 GenStubsController，业务实装后续切片替换）（2 条）
+    post '/calc/evaluate',            to: 'gen_stubs#evaluate_calc'
+    get  '/calc/records/:record_id',  to: 'gen_stubs#get_calc_record'
+
     # tag: calculation-methods（复合主键 objectCode × parameterCode）
     get    '/calculation-methods', to: 'calculation_methods#list_calculation_methods'
     post   '/calculation-methods', to: 'calculation_methods#create_calculation_method'
@@ -104,6 +108,11 @@ Rails.application.routes.draw do
     delete '/param-interfaces/links', to: 'param_interfaces#unlink_param_interface'
     get    '/param-interfaces/links', to: 'param_interfaces#list_param_interface_links'
 
+    # tag: print 打印模板渲染（占位壳 GenStubsController，业务实装后续切片替换）（3 条）
+    get  '/print/templates',              to: 'gen_stubs#list_print_templates'
+    get  '/print/templates/:code/schema', to: 'gen_stubs#get_print_template_schema'
+    post '/print/render',                 to: 'gen_stubs#render_print'
+
     # tag: receipts（接样单 + 7 态流程 act 端点）
     get    '/receipts', to: 'receipts#list_receipts'
     post   '/receipts', to: 'receipts#create_receipt'
@@ -135,6 +144,18 @@ Rails.application.routes.draw do
     post   '/report-names/links/standard', to: 'report_names#link_report_name_standard'
     delete '/report-names/links/standard', to: 'report_names#unlink_report_name_standard'
     get    '/report-names/links/standard', to: 'report_names#list_report_name_standard_links'
+
+    # tag: report-name-interfaces（占位壳 GenStubsController，业务实装后续切片替换）
+    # （8 条；/links 静态段声明在 /:code 之前——动态段后声明防抢匹配，
+    # param-interfaces 的 controller 转发惯例此处以声明序替代）
+    post   '/report-name-interfaces',       to: 'gen_stubs#create_report_name_interface'
+    post   '/report-name-interfaces/links', to: 'gen_stubs#link_report_name_interface'
+    get    '/report-name-interfaces/links', to: 'gen_stubs#list_report_name_interface_links'
+    delete '/report-name-interfaces/links', to: 'gen_stubs#unlink_report_name_interface'
+    get    '/report-name-interfaces',       to: 'gen_stubs#list_report_name_interfaces'
+    get    '/report-name-interfaces/:code', to: 'gen_stubs#get_report_name_interface'
+    put    '/report-name-interfaces/:code', to: 'gen_stubs#update_report_name_interface'
+    delete '/report-name-interfaces/:code', to: 'gen_stubs#delete_report_name_interface'
 
     # tag: samples
     get    '/samples',     to: 'samples#list_samples'

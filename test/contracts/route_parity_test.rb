@@ -3,7 +3,7 @@
 require_relative '../test_helper'
 
 # D2 route-parity 契约测试（suite-hard-rules §4 落法）：
-# 读 lib/generated/api_manifest.json（生成物，SSOT=shared openapi.yaml 120 op），逐条断言
+# 读 lib/generated/api_manifest.json（生成物，SSOT=shared openapi.yaml 133 op），逐条断言
 # (1) verb+path 路由存在 (2) controller#action 已定义 (3) 多出来的路由红（/health allowlist）。
 # Rails 无编译步，这是「缺端点红 / 私端点也红」的等价强制。
 class RouteParityTest < ActionDispatch::IntegrationTest

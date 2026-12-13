@@ -125,8 +125,8 @@ class CatalogTest < ActionDispatch::IntegrationTest
     assert_equal "entry #{code}", body['name']
     assert_equal object_code, body['inspectionObjectCode']
     assert_equal 0, body['sortOrder']
-    # 六裁定摘列后 DTO tenantId 恒 null（契约 required 但 springboot 镜像同形状）
-    assert_nil body['tenantId']
+    # shared 4d42191 四码表 tenantId 摘键（平台级全局共享）：DTO 不再携带该键
+    assert body.key?('tenantId') == false
     assert body['createdAt'].present?
   end
 

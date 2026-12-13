@@ -81,9 +81,6 @@ module Catalog
     def entry_dto(e)
       {
         code: e.code,
-        # 契约 required tenantId（openapi InspectionBrand 等）——六裁定摘列后恒 null
-        # （springboot InspectionCatalogMapper.toDto 同形状：字段在、不赋值）
-        tenant_id: nil,
         inspection_object_code: e.inspection_object_code,
         name: e.name,
         remark: e.remark,
