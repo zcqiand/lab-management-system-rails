@@ -17,6 +17,21 @@
 
 ## [Unreleased]
 
+- feat(contract)!: **REQ-2026-044 批②（ADR-0061 人裁 2026-12-13）M06/M04 接口面摘除——
+  8 域 66 op 自本仓退役，能力收敛 rules 仓（前端直连 5214）**。shared openapi 摘面（本仓 regen
+  追平 47 op 时代）后：8 域 route 删除（calc/calculation-methods/catalog/inspection-dictionary/
+  param-interfaces/report-names/report-name-interfaces/technical-requirements）、6 controller、
+  1 concern、12 service、21 model（**InspectionReportName 保留**=receipts_category_fk 父行 +
+  summary 材料映射窄读）、6 集成测试；gen_stubs 收缩 print-only ×3（print B4 占位面保留；批①
+  曾落的 calc ×2 / report-name-interfaces ×8 占位随摘面退役）；routes.rb 批② 注记。测试基建收口：
+  business_helpers.create_parameter raw INSERT 翻案（模型已删但 **testrec_param_fk DB FK 仍在**
+  —— schema.ts drizzle `foreignKey({name:...})` 语法 grep `.references(` 漏检）；schema_parity
+  CODE_PK_MODELS 收缩 [InspectionReportName]。phase lock 正门在案：L4 6× ForeignKeyViolation
+  红灯证据落盘 → --to green → 修 → 全绿。**废弃 72 行提案已 staged**（.state/tree-change.json
+  approved:false，待人工 --approve；与 springboot 72 同集）。**兄弟仓同步清单**：fastapi /
+  kotlin / laravel / go / django 五仓同摘面回放（本批后续任务）；nextjs/aspnetcore/springboot
+  已先行。
+
 - chore(shared): **契约镜像同步——四码表 tenantId 摘键+models 中文 @doc 补齐（shared 8546aa6..4d42191 随批，2026-12-13，go 0eaee84 / laravel c4e2f86 同波）**——gen-shared regen 追平本仓落后多批的生成区漂移（上次 regen 停留在 e1e92fa 2026-11-01）：manifest 120→133 op，13 op 新增（calc evaluate/record ×2、print ×3、report-name-interfaces ×8）按仓内「路由壳先行、业务实装后续切片替换」惯例 GenStubsController 501 NOT_IMPLEMENTED 占位钉路由面（go gen_stubs_impl / laravel GenStubsController 双先例 rails 移植；/links 静态段声明序在 /:code 之前防动态段抢匹配）；manifest 另随窗追认两处旧摘键 required（InspectionParameter rawName/canonicalName=0013、CreateParamInterfaceRequest componentPath=0002——列已摘、生成面追平）。手写面机械修：catalog_service entry_dto 摘死键 `tenant_id: nil` + stale「契约 required tenantId」注（4d42191 四码表摘键后 DTO 恒不携该键——render 层 nil 剔除语义不变，catalog_test 断言翻 `key? == false` 缺键式镜像 0002/0013 先例）；route_parity 头注 120→133。phase lock 正门在案：regen 后 parity 缺 13 op 的真红窗（routes/stub 回退复现取证）→ L4 红灯证据落盘 → --to green → 恢复实现，ADR-0044 全流程。
 
 - fix(auth): **1.B⑯ 三缺陷批② refresh 租户保留链（2026-12-10，六仓回放首仓，nextjs 6517279 镜像）**——修前 RT 不嵌 tenant_id（`issue_refresh` 两参，claim 恒空）+ refresh 只读 RT claim：每次刷新静默重置回快照首租户（switch-tenant 已选租户被冲掉）。修复四面：①`lib/lab_auth/token_service.rb` `issue_refresh` 第三可选参 tenant_id（嵌 RT claim）+ `verify!` 加 `ignore_expiration` 开关；②`app/services/auth/auth_service.rb` `session()` 发 RT 即嵌已选租户（login/callback/switch/refresh 全路径）+ `retained_tenant`（链 1 Authorization 头 access claim ignoreExpiration 验签，陈旧/异签/伪造静默跳过 → 链 2 RT claim）+ `refresh_current`（链 3 保留租户 ∈ 快照 membership 才生效，∉ 弃用落快照首租户；空数组 claim 仍生效）；③controller 透传 Authorization 头。TDD：auth_flow_test 四新例红目击（3F+3E ArgumentError，gate --only L4 取证 phase lock 正门出红）→ 全绿 192/192 → 门 L0-L5 exit 0。**兄弟仓同步清单**：springboot/aspnetcore/fastapi/laravel/go 五仓同缺陷回放（本批后续）；prod tag 部署随批尾。

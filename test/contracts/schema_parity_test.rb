@@ -9,36 +9,17 @@ class SchemaParityTest < ActiveSupport::TestCase
   # uuid pk 业务表
   UUID_PK_MODELS = [Contract, SampleReceipt, Sample, TestRecord].freeze
 
-  # code 主键字典表
-  CODE_PK_MODELS = [
-    InspectionBrand, InspectionGrade, InspectionModel, InspectionSpec,
-    InspectionSpecialty, InspectionObject, InspectionParameter,
-    InspectionStandard, InspectionReportName, InspectionParamInterface
-  ].freeze
-
-  # 复合主键 junction 表（无 id 列，drizzle 复合 pk）
-  COMPOSITE = {
-    'InspectionCalculationMethod' => %i[inspection_object_code inspection_parameter_code],
-    'InspectionSpecialtyObject' => %i[inspection_specialty_code inspection_object_code],
-    'InspectionObjectParameter' => %i[inspection_object_code inspection_parameter_code],
-    'InspectionObjectStandard' => %i[inspection_object_code inspection_standard_code role],
-    'InspectionStandardParameter' => %i[inspection_standard_code inspection_parameter_code],
-    'InspectionObjectReportName' => %i[inspection_object_code report_name_code],
-    'InspectionReportNameParameter' => %i[report_name_code inspection_parameter_code],
-    'InspectionReportNameStandard' => %i[report_name_code inspection_standard_code role],
-    'InspectionParamInterfaceLink' => %i[inspection_parameter_code param_interface_code],
-    'InspectionTechnicalRequirement' =>
-      %i[inspection_object_code inspection_parameter_code judgment_standard_code]
-  }.freeze
+  # code 主键字典表（REQ-2026-044 批② ADR-0061：M06/M04 字典模型随摘面退役；
+  # InspectionReportName 保留 = receipts_category_fk 父行 + summary 材料映射窄读）
+  CODE_PK_MODELS = [InspectionReportName].freeze
 
   test 'every model maps to a real table with the declared pk columns' do
-    (UUID_PK_MODELS + CODE_PK_MODELS + COMPOSITE.keys.map(&:constantize)).each do |klass|
+    (UUID_PK_MODELS + CODE_PK_MODELS).each do |klass|
       table = klass.table_name
       assert ActiveRecord::Base.connection.table_exists?(table),
              "#{klass} -> #{table} does not exist in test DB"
 
-      pk_cols = COMPOSITE[klass.name] ||
-                (UUID_PK_MODELS.include?(klass) ? %i[id] : %i[code])
+      pk_cols = UUID_PK_MODELS.include?(klass) ? %i[id] : %i[code]
       pk_cols.each do |col|
         assert klass.columns_hash.key?(col.to_s), "#{klass} missing pk column '#{col}'"
       end

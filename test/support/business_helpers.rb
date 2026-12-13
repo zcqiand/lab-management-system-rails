@@ -70,8 +70,10 @@ module BusinessApiTest
     JSON.parse(@response.body)
   end
 
-  # ── 字典父行显式造（FK 依赖：receipts.category_code → inspection_report_names.code、
-  #    test_records.parameter_code → inspection_parameters.code；不依赖字典波次代码）──
+  # ── 字典父行显式造（FK 依赖：receipts.category_code → inspection_report_names.code）──
+  # REQ-2026-044 批②（ADR-0061）：InspectionParameter 模型已随 M06/M04 摘面退役，
+  # 但 test_records.parameter_code 的 DB FK（testrec_param_fk）仍在 —— create_parameter
+  # 改走 raw INSERT 落 inspection_parameters 父行（模型没了，表与约束是 DB-First 真相）。
   def create_report_name(summary_name: '混凝土抗压强度')
     now = ApplicationRecord.now_iso
     InspectionReportName.create!(
@@ -80,13 +82,16 @@ module BusinessApiTest
     )
   end
 
+  ParameterRef = Struct.new(:code)
+
   def create_parameter
-    now = ApplicationRecord.now_iso
-    InspectionParameter.create!(
-      # raw_name/canonical_name 已随 shared migration 0013 摘除
-      code: "IP-T-#{SecureRandom.hex(4)}", name: "参数-#{SecureRandom.hex(3)}",
-      created_at: now, updated_at: now
+    code = "IP-T-#{SecureRandom.hex(4)}"
+    conn = ApplicationRecord.connection
+    conn.execute(
+      'INSERT INTO inspection_parameters (code, name) ' \
+      "VALUES (#{conn.quote(code)}, #{conn.quote('参数-fixture')})"
     )
+    ParameterRef.new(code)
   end
 
   def create_contract_ar(tid = tenant_id)
