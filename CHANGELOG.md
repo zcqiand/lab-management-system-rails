@@ -17,6 +17,7 @@
 
 ## [Unreleased]
 
+- docs(tree): **树镜像 descope——M06 F01-F10 + M04 F06-F09 72 镜像行翻已废弃（REQ-2026-044 批② sibling 同步批，ADR-0061 人裁凭证，2026-12-14）**——确定性变换脚本产 candidate+patch 文摘（suite _work/descope-transform.py），模型只做转录式小步 Edit（每段提案→--approve→单次 Edit，禁整文件单发 Write），byte-equal 终验；本仓措辞：route 面摘除，前端直连 rules。
 - feat(contract)!: **REQ-2026-044 批②（ADR-0061 人裁 2026-12-13）M06/M04 接口面摘除——
   8 域 66 op 自本仓退役，能力收敛 rules 仓（前端直连 5214）**。shared openapi 摘面（本仓 regen
   追平 47 op 时代）后：8 域 route 删除（calc/calculation-methods/catalog/inspection-dictionary/
