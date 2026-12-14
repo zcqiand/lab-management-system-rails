@@ -22,8 +22,15 @@ if [ ! -f "$OPENAPI" ]; then
   exit 1
 fi
 
+echo "[gen-shared] step 1.5/2 — drop 过滤 M06/M04（REQ-2026-044 批④ ADR-0062：gen 面维持批②摘面形状）"
+M06_TAGS="calc,calculation-methods,inspection-catalog,inspection-dictionary,report-name-interfaces,param-interfaces,report-names,technical-requirements"
+FILTERED="$ROOT/_work/gen/openapi.yaml"
+mkdir -p "$ROOT/_work/gen"
+python "$SHARED_DIR/scripts/codegen/filter-openapi.py" \
+  "$OPENAPI" "$FILTERED" --drop-tags "$M06_TAGS"
+
 echo "[gen-shared] step 2/2 — rails: gen-manifest.rb -> lib/generated/api_manifest.json"
-(cd "$ROOT" && bundle exec ruby scripts/gen-manifest.rb "$OPENAPI")
+(cd "$ROOT" && bundle exec ruby scripts/gen-manifest.rb "$FILTERED")
 
 echo "[gen-shared] OK"
 
@@ -94,5 +101,5 @@ echo "[gen-shared] step 3 — rails: openapi.yaml -> public/api-docs/openapi.jso
   doc = YAML.load_file(src, aliases: true)
   doc["servers"] = [{ "url" => "", "description" => "当前后端（同源）" }]
   File.write(dst, JSON.pretty_generate(doc) + "\n")
-' "$OPENAPI" "$ROOT/public/api-docs/openapi.json")
+' "$FILTERED" "$ROOT/public/api-docs/openapi.json")
 echo "[gen-shared]    wrote $ROOT/public/api-docs/openapi.json"
