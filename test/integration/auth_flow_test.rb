@@ -23,6 +23,15 @@ class AuthFlowTest < ActionDispatch::IntegrationTest
     { 'id' => 'm0', 'code' => 'contract', 'title' => '合同', 'type' => 'page',
       'sortOrder' => 1, 'children' => [] }
   ].freeze
+  SAAS_MENU_TREE_EN = [
+    { 'id' => 'e0', 'code' => 'dash-en', 'title' => 'Dashboard', 'type' => 'page',
+      'sortOrder' => 1, 'children' => [] }
+  ].freeze
+  SAAS_MENU_MAP = {
+    Auth::AuthService::LAB_APP_CODE => SAAS_MENU_TREE,
+    Auth::AuthService::LAB_APP_CODE_EN => SAAS_MENU_TREE_EN
+  }.freeze
+  SAAS_MENU_MAP_BASE_ONLY = { Auth::AuthService::LAB_APP_CODE => SAAS_MENU_TREE }.freeze
 
   def setup
     super
@@ -177,6 +186,60 @@ class AuthFlowTest < ActionDispatch::IntegrationTest
     child = tree[1]['children'].first
     assert_equal 'summary', child['label']
     assert_equal 'resource', tree[1]['icon']
+  end
+
+  # === B 案镜像波（2026-12-29，正典=lab-nextjs menu-snapshot.ts / menus route） ===
+
+  test 'app_code_for_locale maps en family to en twin key, everything else to base' do
+    assert_equal Auth::AuthService::LAB_APP_CODE_EN, Auth::AuthService.app_code_for_locale('en')
+    assert_equal Auth::AuthService::LAB_APP_CODE_EN, Auth::AuthService.app_code_for_locale('en-US')
+    assert_equal Auth::AuthService::LAB_APP_CODE_EN, Auth::AuthService.app_code_for_locale('EN-GB')
+    assert_equal Auth::AuthService::LAB_APP_CODE, Auth::AuthService.app_code_for_locale('zh-CN')
+    assert_equal Auth::AuthService::LAB_APP_CODE, Auth::AuthService.app_code_for_locale('ja')
+    assert_equal Auth::AuthService::LAB_APP_CODE, Auth::AuthService.app_code_for_locale('garbage')
+    assert_equal Auth::AuthService::LAB_APP_CODE, Auth::AuthService.app_code_for_locale(nil)
+    assert_equal Auth::AuthService::LAB_APP_CODE, Auth::AuthService.app_code_for_locale('')
+  end
+
+  test 'menus with Accept-Language en-US returns en twin tree' do
+    login_alice
+    get '/api/auth/menus', headers: auth_header(access_token('USER-A'))
+                                    .merge('Accept-Language' => 'en-US,en;q=0.9')
+    assert_response :success
+    tree = JSON.parse(response.body)
+    assert_equal(['e0'], tree.map { |n| n['id'] })
+    assert_equal 'Dashboard', tree[0]['label']
+  end
+
+  test 'menus without Accept-Language falls back to base tree' do
+    login_alice
+    get '/api/auth/menus', headers: auth_header(access_token('USER-A'))
+    assert_response :success
+    tree = JSON.parse(response.body)
+    assert_equal(%w[m0 m1], tree.map { |n| n['id'] })
+  end
+
+  test 'menus with en header but stored snapshot missing en key is 503 not cross-key fallback' do
+    # 镜像 springboot 正典：直塞缓存只灌 base 键（绕 cache_menus 双键补空）——
+    # 快照键缺失=miss，503；绝不回退 base 树
+    cache = Auth::SnapshotCache.new
+    cache.put('USER-A', { Auth::AuthService::LAB_APP_CODE => [{ 'id' => 'm0', 'label' => '合同' }] })
+    svc = Auth::AuthService.new(menu_cache: cache)
+
+    assert_raises(Auth::MenusUnavailable) do
+      svc.menus({ 'sub' => 'USER-A' }, Auth::AuthService::LAB_APP_CODE_EN)
+    end
+  end
+
+  test 'menus after login with saas en key missing returns empty en tree as-hit' do
+    # cache_menus 对 saas 缺键如实存空树：en 请求命中空树返 200 []，
+    # 不跨键回退 base 树（正典=lab-nextjs 双键补空语义）
+    @svc.saas_me.define_singleton_method(:list_my_menus_map) { |_t| SAAS_MENU_MAP_BASE_ONLY }
+    login_alice
+    get '/api/auth/menus', headers: auth_header(access_token('USER-A'))
+                                    .merge('Accept-Language' => 'en-US')
+    assert_response :success
+    assert_equal [], JSON.parse(response.body)
   end
 
   test 'refresh rotates via saas and repopulates membership snapshot' do
@@ -372,6 +435,7 @@ class AuthFlowTest < ActionDispatch::IntegrationTest
     end
     @svc.saas_me.define_singleton_method(:list_my_tenants) { |_t| MANAGED_TENANTS }
     @svc.saas_me.define_singleton_method(:list_my_menus) { |_t, _app| SAAS_MENU_TREE }
+    @svc.saas_me.define_singleton_method(:list_my_menus_map) { |_t| SAAS_MENU_MAP }
     @svc.saas_me.define_singleton_method(:list_platform_tenants) { |_t| PLATFORM_TENANTS }
   end
 

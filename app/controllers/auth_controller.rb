@@ -14,7 +14,9 @@ class AuthController < ApplicationController
   end
 
   def get_menus
-    render json: ApiSupport::JsonCamelizeKey.call(service.menus(current_claims))
+    # B 案镜像波（2026-12-29，正典=lab-nextjs menus route）：Accept-Language 首主
+    # 子标签 → app_code_for_locale 挑键；无头/乱值回退 base 键。响应形状不变。
+    render json: ApiSupport::JsonCamelizeKey.call(service.menus(current_claims, menus_app_code))
   end
 
   def get_permissions
@@ -61,6 +63,16 @@ class AuthController < ApplicationController
   end
 
   private
+
+  # B 案 menus 选键：Accept-Language 首主子标签（逗号切首段 → 分号截 → trim →
+  # 按 - 截主子标签）→ Auth::AuthService.app_code_for_locale；无头/乱值回退 base 键。
+  def menus_app_code
+    header = request.headers['Accept-Language']
+    return Auth::AuthService.app_code_for_locale(nil) if header.blank?
+
+    head = header.to_s.split(',').first.to_s.split(';').first.to_s.strip
+    Auth::AuthService.app_code_for_locale(head.split('-').first)
+  end
 
   def service
     @service ||= Auth::AuthService.instance

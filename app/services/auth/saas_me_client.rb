@@ -27,10 +27,13 @@ module Auth
 
     # saas /me/menus 返 Map<appCode, List<EffectiveMenuNode>>，按 appCode 取子树
     def list_my_menus(saas_access_token, app_code)
-      map = get_json('/api/v1/me/menus', saas_access_token)
-      return [] if map.blank?
+      list_my_menus_map(saas_access_token)[app_code] || []
+    end
 
-      map[app_code] || []
+    # B 案镜像波（2026-12-29，正典=lab-nextjs cacheMenuSnapshot）：一次无参全量拉
+    # /api/v1/me/menus 整张 Map（base + en 双键），调用方双键落缓存。
+    def list_my_menus_map(saas_access_token)
+      get_json('/api/v1/me/menus', saas_access_token) || {}
     end
 
     # 平台租户列表（display-name 富化；分页壳 {items,total}）

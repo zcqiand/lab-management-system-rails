@@ -17,6 +17,20 @@ module Auth
     # lab 家族在 saas 注册的 appCode（seeds apps.json）
     LAB_APP_CODE = 'lab-management'
 
+    # B 案 en 孪生键（saas 语言租户 per-locale client）
+    LAB_APP_CODE_EN = 'lab-management-en'
+
+    # B 案选键（2026-12-29 镜像波，正典=lab-nextjs menu-snapshot.ts）：locale → 菜单
+    # appCode 键映射。en/en- 前缀（大小写不敏感）→ LAB_APP_CODE_EN 孪生键；其余
+    # （含 nil/空串/乱值）→ LAB_APP_CODE。分工：语言租户孪生行管「有没有」（saas 侧数据），
+    # Accept-Language 头管「取哪份」（本侧选键）——两通道互补，任一侧缺失都是如实空。
+    def self.app_code_for_locale(locale)
+      norm = locale.to_s.strip.downcase
+      return LAB_APP_CODE_EN if norm == 'en' || norm.start_with?('en-')
+
+      LAB_APP_CODE
+    end
+
     # DI 端口清单：实例变量名 → 缺省实现（initialize kwargs 全可注入）
     DEFAULT_DEPS = {
       directory: UserDirectory, saas_auth: SaasAuthClient, saas_me: SaasMeClient,
@@ -169,14 +183,17 @@ module Auth
 
     # === 动态菜单 / 权限集（M01.F04.I01/I02） ===
 
-    # miss（快照过期/密码登录未填充/重启）抛 MenusUnavailable → 503；
+    # miss（快照过期/密码登录未填充/重启/键缺失）抛 MenusUnavailable → 503；
     # demo 兜底已删（2026-08-27），前端 useBackendMenus 失败回退静态菜单。
-    def menus(claims)
+    # B 案镜像波（2026-12-29）：快照双树（appCode → 树），app_code 选键读；
+    # 键缺失如实 503，不跨键 fallback。
+    def menus(claims, app_code)
       sub = claims && claims['sub']
       snapshot = @menu_cache.get(sub)
-      raise MenusUnavailable, "menu snapshot unavailable for user #{sub}; re-login to refresh" if snapshot.blank?
+      tree = snapshot && snapshot[app_code]
+      raise MenusUnavailable, "menu snapshot unavailable for user #{sub}; re-login to refresh" if tree.nil?
 
-      snapshot
+      tree
     end
 
     def permissions
@@ -364,12 +381,18 @@ module Auth
       {}
     end
 
-    # SSO/refresh 时点唯一持有 saas accessToken 的窗口，顺手拉菜单快照；失败不阻塞
+    # SSO/refresh 时点唯一持有 saas accessToken 的窗口，顺手拉菜单快照；失败不阻塞。
+    # B 案镜像波（2026-12-29，正典=lab-nextjs cacheMenuSnapshot）：一次无参全量拉
+    # saas /me/menus，双键落缓存；saas map 缺键如实存空树，不跨键 fallback。
     def cache_menus(user_id, saas_access_token)
       return if user_id.nil? || saas_access_token.nil?
 
-      snapshot = @saas_me.list_my_menus(saas_access_token, LAB_APP_CODE)
-      @menu_cache.put(user_id, @menu_mapper.map(snapshot))
+      map = @saas_me.list_my_menus_map(saas_access_token)
+      by_app = {}
+      [LAB_APP_CODE, LAB_APP_CODE_EN].each do |key|
+        by_app[key] = @menu_mapper.map(map[key] || [])
+      end
+      @menu_cache.put(user_id, by_app)
     rescue StandardError => e
       Rails.logger.warn("menu snapshot fetch failed for user #{user_id}: #{e.message}")
     end
