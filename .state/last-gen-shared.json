@@ -1,7 +1,7 @@
 {
-  "api_synced_sha": "6b5b6a45406e0a691ca0e18bed24a57302ace2bd",
-  "api_synced_at": "2026-12-14T10:49:07.463399+00:00",
+  "api_synced_sha": "0776e358dce8a1d42aa5f9f4ba44e5a6735ae656",
+  "api_synced_at": "2026-12-29T11:57:08.006144+00:00",
   "api_synced_cmd": "gen-shared.sh",
-  "shared_sha": "6b5b6a45406e0a691ca0e18bed24a57302ace2bd",
+  "shared_sha": "0776e358dce8a1d42aa5f9f4ba44e5a6735ae656",
   "consumer_repo": "lab-management-system-rails"
 }
