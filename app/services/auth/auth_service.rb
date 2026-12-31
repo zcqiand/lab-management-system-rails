@@ -20,13 +20,30 @@ module Auth
     # B 案 en 孪生键（saas 语言租户 per-locale client）
     LAB_APP_CODE_EN = 'lab-management-en'
 
+    # B 案五语补全（2026-12-31，alice-ja 空菜单实付）：saas per-locale 孪生键全集。
+    # 新语言进家族须三处同批：saas client 注册、本清单、app_code_for_locale。
+    PER_LOCALE_APP_CODES = %w[
+      lab-management-tw lab-management-en lab-management-ja lab-management-de lab-management-es
+    ].freeze
+
     # B 案选键（2026-12-29 镜像波，正典=lab-nextjs menu-snapshot.ts）：locale → 菜单
-    # appCode 键映射。en/en- 前缀（大小写不敏感）→ LAB_APP_CODE_EN 孪生键；其余
-    # （含 nil/空串/乱值）→ LAB_APP_CODE。分工：语言租户孪生行管「有没有」（saas 侧数据），
-    # Accept-Language 头管「取哪份」（本侧选键）——两通道互补，任一侧缺失都是如实空。
+    # appCode 键映射。五语补全（2026-12-31，alice-ja 空菜单实付）：saas per-locale client
+    # 六语齐全（oauth_client seeds-i18n），原映射只接了 en 腿 → ja/tw/de/es 用户全空菜单。
+    # en/ja/de/es 族（含子标签，大小写不敏感）→ 对应 per-locale 孪生键；zh 族拆分
+    # zh-TW → -tw，zh/zh-CN（默认）→ LAB_APP_CODE；其余（含 nil/空串/乱值）→ base。
+    # 入参吃全标签（"zh-TW"/"ja-JP"），调用方勿再截首主子标签。分工：语言租户孪生行管
+    # 「有没有」（saas 侧数据），Accept-Language 头管「取哪份」（本侧选键）——两通道互补，
+    # 任一侧缺失都是如实空。
     def self.app_code_for_locale(locale)
       norm = locale.to_s.strip.downcase
-      return LAB_APP_CODE_EN if norm == 'en' || norm.start_with?('en-')
+      return LAB_APP_CODE if norm.empty?
+
+      # zh 族拆分在前：zh-TW → -tw；zh/zh-CN/zh-HK 等其余 → base
+      return 'lab-management-tw' if norm == 'zh-tw' || norm.start_with?('zh-tw-')
+
+      %w[en ja de es].each do |key|
+        return "lab-management-#{key}" if norm == key || norm.start_with?("#{key}-")
+      end
 
       LAB_APP_CODE
     end
@@ -383,13 +400,14 @@ module Auth
 
     # SSO/refresh 时点唯一持有 saas accessToken 的窗口，顺手拉菜单快照；失败不阻塞。
     # B 案镜像波（2026-12-29，正典=lab-nextjs cacheMenuSnapshot）：一次无参全量拉
-    # saas /me/menus，双键落缓存；saas map 缺键如实存空树，不跨键 fallback。
+    # saas /me/menus 落缓存；saas map 缺键如实存空树，不跨键 fallback。
+    # 五语补全（2026-12-31）：双键扩六键（base + 五 per-locale 孪生）。
     def cache_menus(user_id, saas_access_token)
       return if user_id.nil? || saas_access_token.nil?
 
       map = @saas_me.list_my_menus_map(saas_access_token)
       by_app = {}
-      [LAB_APP_CODE, LAB_APP_CODE_EN].each do |key|
+      ([LAB_APP_CODE] + PER_LOCALE_APP_CODES).each do |key|
         by_app[key] = @menu_mapper.map(map[key] || [])
       end
       @menu_cache.put(user_id, by_app)

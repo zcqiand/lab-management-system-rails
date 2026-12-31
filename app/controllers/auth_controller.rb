@@ -64,14 +64,15 @@ class AuthController < ApplicationController
 
   private
 
-  # B 案 menus 选键：Accept-Language 首主子标签（逗号切首段 → 分号截 → trim →
-  # 按 - 截主子标签）→ Auth::AuthService.app_code_for_locale；无头/乱值回退 base 键。
+  # B 案 menus 选键：Accept-Language 首段（逗号切首段 → 分号截 → trim）**全标签**
+  # 透传 Auth::AuthService.app_code_for_locale——zh-TW 不能被截成 zh（tw 键永远
+  # 选不中的实付指纹）；无头/乱值回退 base 键。
   def menus_app_code
     header = request.headers['Accept-Language']
     return Auth::AuthService.app_code_for_locale(nil) if header.blank?
 
     head = header.to_s.split(',').first.to_s.split(';').first.to_s.strip
-    Auth::AuthService.app_code_for_locale(head.split('-').first)
+    Auth::AuthService.app_code_for_locale(head)
   end
 
   def service

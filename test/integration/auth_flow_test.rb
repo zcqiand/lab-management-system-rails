@@ -195,7 +195,7 @@ class AuthFlowTest < ActionDispatch::IntegrationTest
     assert_equal Auth::AuthService::LAB_APP_CODE_EN, Auth::AuthService.app_code_for_locale('en-US')
     assert_equal Auth::AuthService::LAB_APP_CODE_EN, Auth::AuthService.app_code_for_locale('EN-GB')
     assert_equal Auth::AuthService::LAB_APP_CODE, Auth::AuthService.app_code_for_locale('zh-CN')
-    assert_equal Auth::AuthService::LAB_APP_CODE, Auth::AuthService.app_code_for_locale('ja')
+    assert_equal Auth::AuthService::LAB_APP_CODE, Auth::AuthService.app_code_for_locale('zh')
     assert_equal Auth::AuthService::LAB_APP_CODE, Auth::AuthService.app_code_for_locale('garbage')
     assert_equal Auth::AuthService::LAB_APP_CODE, Auth::AuthService.app_code_for_locale(nil)
     assert_equal Auth::AuthService::LAB_APP_CODE, Auth::AuthService.app_code_for_locale('')
@@ -240,6 +240,78 @@ class AuthFlowTest < ActionDispatch::IntegrationTest
                                     .merge('Accept-Language' => 'en-US')
     assert_response :success
     assert_equal [], JSON.parse(response.body)
+  end
+
+  # === 五语补全（2026-12-31，alice-ja 空菜单实付；正典=lab-springboot 7fc4f72） ===
+
+  SAAS_MENU_TREE_TW = [
+    { 'id' => 't0', 'code' => 'dash-tw', 'title' => '繁體工作台', 'type' => 'page',
+      'sortOrder' => 1, 'children' => [] }
+  ].freeze
+  SAAS_MENU_TREE_JA = [
+    { 'id' => 'j0', 'code' => 'dash-ja', 'title' => 'ダッシュボード', 'type' => 'page',
+      'sortOrder' => 1, 'children' => [] }
+  ].freeze
+  SAAS_MENU_MAP_TW_JA = {
+    Auth::AuthService::LAB_APP_CODE => SAAS_MENU_TREE,
+    'lab-management-tw' => SAAS_MENU_TREE_TW,
+    'lab-management-ja' => SAAS_MENU_TREE_JA
+  }.freeze
+
+  test 'app_code_for_locale maps five-language families to twin keys, zh/garbage to base' do
+    # 五语补全：ja/de/es 族（含子标签，大小写不敏感）→ 对应 per-locale 孪生键
+    assert_equal 'lab-management-ja', Auth::AuthService.app_code_for_locale('ja')
+    assert_equal 'lab-management-ja', Auth::AuthService.app_code_for_locale('ja-JP')
+    assert_equal 'lab-management-ja', Auth::AuthService.app_code_for_locale('JA')
+    assert_equal 'lab-management-de', Auth::AuthService.app_code_for_locale('de')
+    assert_equal 'lab-management-de', Auth::AuthService.app_code_for_locale('de-DE')
+    assert_equal 'lab-management-es', Auth::AuthService.app_code_for_locale('es')
+    assert_equal 'lab-management-es', Auth::AuthService.app_code_for_locale('es-ES')
+    # zh 族拆分：zh-TW（全标签，大小写不敏感）→ tw 孪生键；zh/zh-CN 默认 → base
+    assert_equal 'lab-management-tw', Auth::AuthService.app_code_for_locale('zh-TW')
+    assert_equal 'lab-management-tw', Auth::AuthService.app_code_for_locale('zh-tw')
+    assert_equal 'lab-management-tw', Auth::AuthService.app_code_for_locale('zh-tw-Hant')
+    assert_equal Auth::AuthService::LAB_APP_CODE, Auth::AuthService.app_code_for_locale('zh')
+    assert_equal Auth::AuthService::LAB_APP_CODE, Auth::AuthService.app_code_for_locale('zh-CN')
+    assert_equal Auth::AuthService::LAB_APP_CODE, Auth::AuthService.app_code_for_locale('garbage')
+  end
+
+  test 'menus with zh-TW and ja-JP Accept-Language headers pick per-locale twin trees' do
+    # AL 头首段全标签透传（截首主子标签则 zh-TW→zh 吃掉 -TW 选 base——第二处实付伤）
+    @svc.saas_me.define_singleton_method(:list_my_menus_map) { |_t| SAAS_MENU_MAP_TW_JA }
+    login_alice
+    get '/api/auth/menus', headers: auth_header(access_token('USER-A'))
+                                    .merge('Accept-Language' => 'zh-TW,zh;q=0.9')
+    assert_response :success
+    tree = JSON.parse(response.body)
+    assert_equal(['t0'], tree.map { |n| n['id'] })
+    assert_equal '繁體工作台', tree[0]['label']
+
+    get '/api/auth/menus', headers: auth_header(access_token('USER-A'))
+                                    .merge('Accept-Language' => 'ja-JP,ja;q=0.9')
+    assert_response :success
+    tree = JSON.parse(response.body)
+    assert_equal(['j0'], tree.map { |n| n['id'] })
+    assert_equal 'ダッシュボード', tree[0]['label']
+  end
+
+  test 'cache_menus fills six app-code keys, ja readable, other twins stay empty as-is' do
+    # 六键落存（base + 五孪生）：saas 只回 -ja → -ja 可读，其余孪生键如实存空树
+    # （键缺失才是 miss，不跨键 fallback——正典=lab-nextjs 六键补空语义）
+    ja_only_map = { 'lab-management-ja' => SAAS_MENU_TREE_JA }.freeze
+    @svc.saas_me.define_singleton_method(:list_my_menus_map) { |_t| ja_only_map }
+    login_alice
+    svc = Auth::AuthService.instance
+    # 密码登录替身用户 id=USER-A（stub_user_login_demo），快照挂该 sub
+    tree = svc.menus({ 'sub' => 'USER-A' }, 'lab-management-ja')
+    assert_equal(['j0'], tree.map { |n| n['id'] })
+    assert_equal 'ダッシュボード', tree[0]['label']
+    # 六键齐全：saas 缺的键如实存空数组（hit 非 miss，不抛 MenusUnavailable）
+    assert_equal [], svc.menus({ 'sub' => 'USER-A' }, Auth::AuthService::LAB_APP_CODE)
+    assert_equal [], svc.menus({ 'sub' => 'USER-A' }, 'lab-management-tw')
+    assert_equal [], svc.menus({ 'sub' => 'USER-A' }, 'lab-management-en')
+    assert_equal [], svc.menus({ 'sub' => 'USER-A' }, 'lab-management-de')
+    assert_equal [], svc.menus({ 'sub' => 'USER-A' }, 'lab-management-es')
   end
 
   test 'refresh rotates via saas and repopulates membership snapshot' do
